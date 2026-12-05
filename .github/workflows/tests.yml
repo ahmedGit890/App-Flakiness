@@ -1,0 +1,31 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Selenium (for the browser tests)
+        run: python -m pip install selenium
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Run the CLI on the demo suite (smoke test)
+        run: python -m appflake run --cmd "python examples/flaky_demo.py --out {out}" -n 5
+      - name: Shuffle, history, compare and quarantine (smoke test)
+        run: |
+          python -m appflake run --shuffle --cmd "python examples/order_demo.py --out {out} --seed {seed}" -n 10 --json /tmp/a.json --history /tmp/h.sqlite --quarantine /tmp/q.txt
+          python -m appflake compare /tmp/a.json /tmp/a.json
+          python -m appflake history /tmp/h.sqlite
+      - name: Reverse engineer the demo HAR (smoke test)
+        run: python -m appflake har docs/demo.har --tests /tmp/generated.py
